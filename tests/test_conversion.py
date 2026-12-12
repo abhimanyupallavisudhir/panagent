@@ -122,6 +122,16 @@ class NativeReaderTests(unittest.TestCase):
         self.assertEqual(len(conv["messages"]), 5)
         self.assertNotIn("codex_item_not_represented", {item["code"] for item in conv["warnings"]})
 
+    def test_codex_configuration_update_is_environment_not_conversation(self) -> None:
+        # Codex 0.177 writes the harness's reasoning setting into history (as a real GPT-6.3 Astra turn did).
+        update = {"type": "response_item", "payload": {"type": "configuration_update", "reasoning": {"effort": "xhigh"}},
+                  "metadata": {"history_sequence": 8, "sampled_through_sequence": 0, "client_authored": False,
+                               "harness_authored_configuration": True}}
+        conv = read_codex(fixture("codex.jsonl") + "\n" + json.dumps(update) + "\n")
+        self.assertEqual(len(conv["messages"]), 5)
+        self.assertEqual(conv["environment"]["effort"], "xhigh")
+        self.assertNotIn("codex_item_not_represented", {item["code"] for item in conv["warnings"]})
+
 
 class CodexContextTests(unittest.TestCase):
     """karmax legibench3#18: a 44 MB Codex session became an 11.9M-token Claude prompt."""
