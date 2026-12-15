@@ -77,6 +77,11 @@ class NativeReaderTests(unittest.TestCase):
         latch = {"type": "isolation-latch", "side": "connectors", "sessionId": "22222222-2222-4222-8222-222222222222"}
         conv = read_claude_code(fixture("claude-code-2.1.318.jsonl") + json.dumps(latch) + "\n")
         self.assertEqual(conv["warnings"], [])
+        # Which API route served the session's requests (every real 2.1.347 session).
+        route = {"type": "api-request-route", "provider": "anthropic", "credential": "login",
+                 "sessionId": "22222222-2222-4222-8222-222222222222"}
+        conv = read_claude_code(fixture("claude-code-2.1.318.jsonl") + json.dumps(route) + "\n")
+        self.assertEqual(conv["warnings"], [])
 
     def test_claude_code_reader_preserves_tools_and_warns_on_snapshot(self) -> None:
         conv = read_claude_code(fixture("claude-code.jsonl"), source_uri="fixture")
