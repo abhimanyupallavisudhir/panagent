@@ -83,6 +83,23 @@ class NativeReaderTests(unittest.TestCase):
         conv = read_claude_code(fixture("claude-code-2.1.318.jsonl") + json.dumps(route) + "\n")
         self.assertEqual(conv["warnings"], [])
 
+    def test_claude_code_call_started_is_silent_unless_its_call_was_lost(self) -> None:
+        # Claude Code 2.1.354 writes call-started before each tool call runs, so that
+        # a session resumed after a crash is told the call may have run. A call that
+        # the transcript holds says nothing new; one it lacks was interrupted, its
+        # outcome unknown, and is not represented.
+        baseline = {item["code"] for item in read_claude_code(fixture("claude-code.jsonl"))["warnings"]}
+        started = {"type": "call-started", "sessionId": "11111111-1111-4111-8111-111111111111",
+                   "toolUseId": "toolu_fixture", "name": "Bash", "input": {"command": "pwd"},
+                   "promptUuid": "p", "lastRowUuid": "p"}
+        conv = read_claude_code(json.dumps(started) + "\n" + fixture("claude-code.jsonl"))
+        self.assertEqual({item["code"] for item in conv["warnings"]}, baseline)
+        self.assertEqual(len(conv["messages"]), 4)
+        lost = {**started, "toolUseId": "toolu_lost"}
+        conv = read_claude_code(fixture("claude-code.jsonl") + json.dumps(lost) + "\n")
+        self.assertEqual({item["code"] for item in conv["warnings"]} - baseline, {"claude_interrupted_call_not_represented"})
+        self.assertEqual(len(conv["messages"]), 4)
+
     def test_claude_code_reader_preserves_tools_and_warns_on_snapshot(self) -> None:
         conv = read_claude_code(fixture("claude-code.jsonl"), source_uri="fixture")
         self.assertEqual(conv["id"], "11111111-1111-4111-8111-111111111111")
